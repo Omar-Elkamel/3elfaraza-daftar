@@ -1558,12 +1558,14 @@ function openSupply(x){
   openSheet(`<div class="row"><h2 class="h" style="margin:0">${x?'تعديل':'صنف تغليف جديد'}</h2><button class="btn ghost" data-close>قفل</button></div>
   <label class="f" style="margin-top:12px"><span>الاسم (أطباق ورق العنب، برطمان 250، استرتش…)</span><input id="u_name" value="${esc(X.name)}"></label>
   <div class="three"><label class="f"><span>الوحدة</span><input id="u_unit" value="${esc(X.unit)}"></label><label class="f"><span>الموجود</span><input id="u_qty" type="number" inputmode="decimal" value="${esc(X.qty)}"></label><label class="f"><span>نبهني تحت</span><input id="u_min" type="number" inputmode="decimal" value="${esc(X.min)}"></label></div>
-  <label class="f"><span>سعر الواحدة (جنيه)</span><input id="u_price" type="number" inputmode="decimal" value="${esc(X.price)}" placeholder="مثلًا 2"></label>
+  <div class="two"><label class="f"><span>دفعت كام (جنيه)</span><input id="u_paid" type="number" inputmode="decimal" placeholder="مثلًا 108.5"></label><label class="f"><span>في كام ${esc(X.unit||'واحدة')}</span><input id="u_cnt" type="number" inputmode="decimal" placeholder="مثلًا 50"></label></div>
+  <label class="f"><span>سعر الواحدة (جنيه) — بيتحسب لوحده لو كتبت اللي فوق</span><input id="u_price" type="number" inputmode="decimal" value="${esc(X.price)}" placeholder="مثلًا 2"></label>
   <div class="h2">بيتستخدم مع</div><p class="note" style="margin-top:0">اختار الأصناف اللي بتتعبى في ده، وأول ما تسجل تجهيزة منها الدفتر هيخصم اللي استخدمته من هنا لوحده.</p>
   <div class="chips" id="slinks">${chips()||'<span class="note">مفيش أصناف لسه.</span>'}</div>
   <label class="f"><span>كام واحدة لكل علبة بتتباع؟</span><input id="u_per" type="number" inputmode="decimal" value="${esc(X.per)}"></label>
   <button class="btn o full" data-save>احفظ</button>${x&&isOwner()?'<button class="btn del full" data-del>امسح</button>':''}`);
-  sheetIn.oninput=e=>{const t=e.target;if(t.id&&t.id.startsWith('u_'))X[t.id.slice(2)]=t.value};
+  sheetIn.oninput=e=>{const t=e.target;if(t.id&&t.id.startsWith('u_'))X[t.id.slice(2)]=t.value;
+    if((t.id==='u_paid'||t.id==='u_cnt')&&n0(X.paid)>0&&n0(X.cnt)>0){X.price=Math.round(n0(X.paid)/n0(X.cnt)*100)/100;$('#u_price').value=X.price}};
   sheetIn.onclick=async e=>{const b=e.target.closest('button');if(!b)return;if('close' in b.dataset)return closeSheet();
     if(b.dataset.slink){const id=b.dataset.slink;X.products=X.products.includes(id)?X.products.filter(y=>y!==id):[...X.products,id];b.classList.toggle('o');return}
     if('save' in b.dataset){if(!String(X.name).trim()){toast('اكتب الاسم');return}b.disabled=true;
@@ -1928,7 +1930,7 @@ function waBind(o){
 addEventListener('resize',()=>{if(waIsOpen())waDraw()});
 
 // auto-update: لو فيه نسخة أحدث من الدفتر، يحدّث نفسه لوحده (عشان نسخة قديمة مفتوحة ماتبوّظش الموقع)
-const BUILD='b202611290701';
+const BUILD='b202611290706';
 async function chkUpd(){try{const t=await (await fetch('./index.html?u='+Date.now(),{cache:'no-store'})).text();if(t.includes("BUILD='b")&&!t.includes("BUILD='"+BUILD+"'")){const busy=!document.getElementById('sheet').hidden||document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);if(!busy)location.reload();else window.__fzUpd=true}}catch(_){}}
 setInterval(chkUpd,5*60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)chkUpd()});setTimeout(chkUpd,20e3);
 
