@@ -269,7 +269,7 @@ const pad=x=>String(x).padStart(2,'0');
 const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const today=()=>iso(new Date());
 const SRC=['فيسبوك','تيك توك','واتساب','زبون قديم','أخرى'];
-const CAT={ads:'إعلانات',power:'كهربا',pack:'تغليف واسترتش',fuel:'بنزين ومواصلات',waste:'هالك (بضاعة باظت)',salary:'مرتبات وعمولات',draw:'سحب شخصي (مرتبي)',other:'أخرى'};
+const CAT={ads:'إعلانات',power:'كهربا',pack:'تغليف واسترتش',fuel:'بنزين ومواصلات',waste:'هالك (بضاعة باظت)',salary:'مرتبات وعمولات',draw:'سحب شخصي (مرتبي)',stock:'خامات وتغليف (اشتريتها)',other:'أخرى'};
 const ST={done:['اتسلم',''],new:['لسه',' o'],cancel:['ملغي',' r']};
 const PL={week:'آخر 7 أيام',month:'الشهر ده',last:'الشهر اللي فات',all:'من الأول'};
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -386,10 +386,10 @@ function range(per){const t=new Date();let a,b='9999';
   else a='0000';return[a,b]}
 const inR=(d,[a,b])=>d>=a&&d<=b;
 function stats(per){const r=range(per);
-  const os=S.orders.filter(o=>o.status!=='cancel'&&inR(o.date||'',r)), exAll=S.expenses.filter(e=>inR(e.date||'',r)), ex=exAll.filter(e=>e.cat!=='draw'), draw=exAll.filter(e=>e.cat==='draw').reduce((a,e)=>a+n0(e.amount),0);
+  const os=S.orders.filter(o=>o.status!=='cancel'&&inR(o.date||'',r)), exAll=S.expenses.filter(e=>inR(e.date||'',r)), ex=exAll.filter(e=>e.cat!=='draw'&&e.cat!=='stock'), draw=exAll.filter(e=>e.cat==='draw').reduce((a,e)=>a+n0(e.amount),0), stock=exAll.filter(e=>e.cat==='stock').reduce((a,e)=>a+n0(e.amount),0);
   const sales=os.reduce((s,o)=>s+n0(o.total),0), cogs=os.reduce((s,o)=>s+n0(o.cost),0), exp=ex.reduce((s,e)=>s+n0(e.amount),0);
   const ads=ex.filter(e=>e.cat==='ads').reduce((s,e)=>s+n0(e.amount),0);
-  return{draw,exAll,os,ex,sales,cogs,gross:sales-cogs,exp,net:sales-cogs-exp,ads,count:os.length,miss:os.filter(o=>o.missingCost).length}}
+  return{draw,stock,exAll,os,ex,sales,cogs,gross:sales-cogs,exp,net:sales-cogs-exp,ads,count:os.length,miss:os.filter(o=>o.missingCost).length}}
 const adsPays=()=>S.expenses.filter(e=>e.cat==='ads'&&e.date);
 function adsIn(a,b){let t=0;adsPays().forEach(e=>{const n=Math.max(1,Math.round(n0(e.days))||1),per=n0(e.amount)/n,st=e.date,en=addD(st,n-1);
   const lo=st>a?st:a,hi=en<b?en:b;if(lo<=hi)t+=per*(Math.round((new Date(hi)-new Date(lo))/864e5)+1)});return t}
@@ -561,9 +561,9 @@ function vExp(){
     ${workersDue().map(w=>`<div class="it" style="cursor:default;align-items:center"><div><b data-wled="${esc(w.id)}" style="cursor:pointer;text-decoration:underline">${esc(w.name)}</b> <span class="pill">${w.type==='sale'?(w.pct?`${fmt1(n0(w.rate))}% من البيعة`:`${fmt(n0(w.rate))} ج / بيعة`):w.type==='order'?`${fmt(n0(w.rate))} ج / أوردر`:w.type==='week'?`${fmt(n0(w.rate))} ج / أسبوع`:`${fmt(n0(w.rate))} ج / شهر`}</span>
       <div class="note">${esc(w.detail)} = ${fmt(w.owed)} · اتدفع ${fmt(w.paid)}</div></div>
       <div class="end"><b class="num" style="color:${w.bal>0?'var(--o2)':'var(--g2)'}">${fmt(Math.abs(w.bal))}</b><div class="note">${w.bal>0?'باقي ليه':w.bal<0?'مدفوع زيادة':'خالص ✓'}</div>${w.bal>0?`<button class="btn o" data-wpay="${esc(w.id)}" style="min-height:34px;padding:2px 12px;font-size:13px;margin-top:4px">ادفع</button>`:''}</div></div>`).join('')||'<div class="note">لسه مفيش موظفين متسجلين.</div>'}</div>
-  <div class="card"><div class="row"><h2 class="h" style="margin:0">مصاريف ${PL[S.period]}</h2><b class="num">${fmt(s.exp)} جنيه</b></div>${s.draw?`<div class="note" style="margin-top:2px">+ سحب شخصي ${fmt(s.draw)} جنيه (لوحده، مش من المصاريف)</div>`:''}
+  <div class="card"><div class="row"><h2 class="h" style="margin:0">مصاريف ${PL[S.period]}</h2><b class="num">${fmt(s.exp)} جنيه</b></div>${s.draw?`<div class="note" style="margin-top:2px">+ سحب شخصي ${fmt(s.draw)} جنيه (لوحده، مش من المصاريف)</div>`:''}${s.stock?`<div class="note" style="margin-top:2px">+ خامات وتغليف اشتريتها ${fmt(s.stock)} جنيه (فلوس طلعت، بس تكلفتها محسوبة جوه كل أوردر فمش بتتخصم من المكسب تاني)</div>`:''}
     ${cats.map(([k,v])=>`<div class="bar"><span>${esc(CAT[k]||k)}</span><span class="t"><i style="width:${v/mx*100}%;background:var(--o)"></i></span><b class="num">${fmt(v)}</b></div>`).join('')}
-    <div style="margin-top:6px">${list.length?list.map(e=>`<div class="it" data-exp="${esc(e.id)}"><div><b>${esc(CAT[e.cat]||e.cat)}</b>${e.cat==='draw'?' <span class="pill o">مش محسوب في المصاريف</span>':''}<div class="note">${esc(e.date)}${e.note?' · '+esc(e.note):''}</div></div><div class="end"><b class="num">${fmt(n0(e.amount))}</b></div></div>`).join(''):'<div class="empty">مفيش مصاريف متسجلة في الفترة دي.</div>'}</div></div>
+    <div style="margin-top:6px">${list.length?list.map(e=>`<div class="it" data-exp="${esc(e.id)}"><div><b>${esc(e.cat==='other'&&e.note?e.note:(CAT[e.cat]||e.cat))}</b>${e.cat==='draw'?' <span class="pill o">مش محسوب في المصاريف</span>':e.cat==='stock'?' <span class="pill">في تكلفة الأوردرات</span>':''}<div class="note">${esc(e.date)}${e.cat==='other'?' · أخرى':e.note?' · '+esc(e.note):''}</div></div><div class="end"><b class="num">${fmt(n0(e.amount))}</b></div></div>`).join(''):'<div class="empty">مفيش مصاريف متسجلة في الفترة دي.</div>'}</div></div>
   <div class="card"><div class="row"><div><h2 class="h" style="margin:0">المصاريف الثابتة</h2><div class="note">بتتحسب منها نقطة التعادل: ${fmt(fixedMonthly())} جنيه في الشهر</div></div><button class="btn ghost" data-settings>تعديل</button></div></div>`}
 
 function vStock(){
@@ -582,8 +582,8 @@ function vStock(){
     <div class="end"><b class="num" style="font-size:24px;font-family:var(--disp);color:${q<0?'var(--red)':lowq?'var(--o2)':'var(--g2)'}">${qTxt(p,q)}</b><div class="note">${packTxt(p,q)}</div>${S.settings&&S.settings.siteSync?`<div class="note">${STATE_TXT[pState(p,null,m)]}</div>`:''}</div></div>`}).join('')}</div>`}).join('')}
   <div class="card"><div class="row"><h2 class="h" style="margin:0">مستلزمات التغليف</h2><button class="btn ghost" data-sup="">+ صنف</button></div>
   <p class="note" style="margin:4px 0 6px">الأطباق والبرطمانات والاسترتش والاستيكرز. عدّلها بـ + و − أو اضغط على الاسم.</p>
-  ${S.supplies.length?S.supplies.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar')).map(x=>`<div class="cl"><div data-sup="${esc(x.id)}" style="cursor:pointer"><b>${esc(x.name)}</b><div class="note">${n0(x.qty)<=n0(x.min)?'<span style="color:var(--o2);font-weight:700">قرب يخلص</span> · ':''}الحد الأدنى ${fmt(n0(x.min))} ${esc(x.unit||'')}</div></div>
-    <div class="step"><button data-sdec="${esc(x.id)}" aria-label="أقل">−</button><input data-sq="${esc(x.id)}" type="number" inputmode="decimal" value="${n0(x.qty)}"><button data-sinc="${esc(x.id)}" aria-label="أكتر">+</button></div></div>`).join('')
+  ${S.supplies.length?S.supplies.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar')).map(x=>{const ln=(x.products||[]).map(id=>(prod(id)||{}).name).filter(Boolean);return `<div class="cl"><div data-sup="${esc(x.id)}" style="cursor:pointer"><b>${esc(x.name)}</b><div class="note">${n0(x.qty)<=n0(x.min)?'<span style="color:var(--o2);font-weight:700">قرب يخلص</span> · ':''}الحد الأدنى ${fmt(n0(x.min))} ${esc(x.unit||'')}${n0(x.price)?` · الواحدة ${fmt1(n0(x.price))} ج`:' · <span style="color:var(--o2)">من غير سعر</span>'}</div><div class="note">${ln.length?'مع: '+esc(ln.join('، ')):'<span style="color:var(--o2)">مش مربوط بصنف، اضغط واربطه</span>'}</div><button class="btn ghost" data-sbuy="${esc(x.id)}" style="min-height:32px;padding:2px 10px;font-size:13px;margin-top:4px">🛒 اشتريت</button></div>
+    <div class="step"><button data-sdec="${esc(x.id)}" aria-label="أقل">−</button><input data-sq="${esc(x.id)}" type="number" inputmode="decimal" value="${n0(x.qty)}"><button data-sinc="${esc(x.id)}" aria-label="أكتر">+</button></div></div>`}).join('')
   :'<div class="empty">ضيف الأطباق والبرطمانات والاسترتش عشان تعرف إمتى تجيب تاني.</div>'}</div>`}
 
 function siteBar(){if(!isStaff())return'';const on=S.settings&&S.settings.siteSync,t=S.pubAt?new Date(S.pubAt):null;
@@ -725,7 +725,7 @@ function openAds(per){per=per||'month';const r=range(per),s=stats(per);
   sheetIn.onclick=e=>{const b=e.target.closest('button');if(!b)return;if('close' in b.dataset)return closeSheet();if(b.dataset.aper)openAds(b.dataset.aper)}}
 
 /* 5. weekly summary */
-function wkStats(a,b){const os=S.orders.filter(o=>o.status!=='cancel'&&o.date>=a&&o.date<=b),ex=S.expenses.filter(e=>e.date>=a&&e.date<=b&&e.cat!=='draw');
+function wkStats(a,b){const os=S.orders.filter(o=>o.status!=='cancel'&&o.date>=a&&o.date<=b),ex=S.expenses.filter(e=>e.date>=a&&e.date<=b&&e.cat!=='draw'&&e.cat!=='stock');
   const sales=os.reduce((s,o)=>s+n0(o.total),0),cogs=os.reduce((s,o)=>s+n0(o.cost),0),exp=ex.reduce((s,e)=>s+n0(e.amount),0);
   const firstD={};S.orders.filter(o=>o.status!=='cancel').forEach(o=>{const k=ckey(o.name,o.phone);if(k&&(!firstD[k]||o.date<firstD[k]))firstD[k]=o.date});
   const nw=Object.values(firstD).filter(d=>d>=a&&d<=b).length,pr={};
@@ -1333,14 +1333,15 @@ function openExp(x,cat,pid){
   <label class="f"><span>كام وحدة</span><input id="e_qty" type="number" inputmode="decimal" step="0.5" value="${n0(E.qty)||1}"></label></div><p class="note" style="margin-top:0">المبلغ بيتحسب لوحده من تكلفة الصنف.</p></div>
   <div class="two"><label class="f"><span>المبلغ (جنيه)</span><input id="e_amount" type="number" inputmode="decimal" value="${E.amount===''?'':n0(E.amount)}"></label><label class="f"><span>التاريخ</span><input id="e_date" type="date" value="${esc(E.date)}"></label></div>
   <div id="wads" ${E.cat==='ads'?'':'hidden'}><label class="f"><span>المبلغ ده هيكفي الإعلان كام يوم؟</span><input id="e_days" type="number" inputmode="numeric" value="${n0(E.days)||''}" placeholder="مثلًا 7"></label><p class="note" style="margin-top:0">الدفتر بيوزّع المبلغ على الأيام دي عشان تقرير الإعلانات يبقى مظبوط، وبينبهك لما الفلوس تخلص. لو سبتها فاضية، بيتحسب على يوم الدفع بس.</p></div>
-  <label class="f"><span>ملاحظة</span><input id="e_note" value="${esc(E.note)}"></label>
+  <label class="f"><span id="l_enote">${E.cat==='other'?'صرفت في إيه؟ (مطلوب)':'ملاحظة'}</span><input id="e_note" value="${esc(E.note)}" placeholder="${E.cat==='other'?'مثلًا: صيانة التلاجة، أكياس، شيل…':''}"></label>
+  <p class="note" id="stockN" style="margin-top:-4px" ${E.cat==='stock'?'':'hidden'}>دي فلوس طلعت على خامات أو تغليف. بتظهر في المصاريف، بس مش بتتخصم من المكسب تاني لأن تكلفتها محسوبة في كل أوردر.</p>
   <button class="btn o full" data-save>احفظ</button>${x?'<button class="btn del full" data-del>امسح المصروف</button>':''}`);
   const calcW=()=>{if(E.cat!=='waste')return;const u=unitCost(prod(E.productId));if(u!=null){E.amount=Math.round(u*n0(E.qty));$('#e_amount').value=E.amount}};
   sheetIn.oninput=e=>{const t=e.target;if(!t.id||!t.id.startsWith('e_'))return;E[t.id.slice(2)]=t.value;
-    if(t.id==='e_cat'){$('#wads').hidden=E.cat!=='ads';$('#wst').hidden=E.cat!=='waste';$('#wsal').hidden=E.cat!=='salary';calcW()}if(t.id==='e_productId'||t.id==='e_qty')calcW()};
+    if(t.id==='e_cat'){$('#l_enote').textContent=E.cat==='other'?'صرفت في إيه؟ (مطلوب)':'ملاحظة';$('#e_note').placeholder=E.cat==='other'?'مثلًا: صيانة التلاجة، أكياس، شيل…':'';$('#stockN').hidden=E.cat!=='stock';$('#wads').hidden=E.cat!=='ads';$('#wst').hidden=E.cat!=='waste';$('#wsal').hidden=E.cat!=='salary';calcW()}if(t.id==='e_productId'||t.id==='e_qty')calcW()};
   sheetIn.onclick=async e=>{const b=e.target.closest('button');if(!b)return;
     if('close' in b.dataset)closeSheet();
-    else if('save' in b.dataset){if(!(n0(E.amount)>0)){toast('اكتب المبلغ');return}
+    else if('save' in b.dataset){if(!(n0(E.amount)>0)){toast('اكتب المبلغ');return}if(E.cat==='other'&&!String(E.note||'').trim()){toast('اكتب صرفت في إيه');$('#e_note').focus();return}
       const d={cat:E.cat,amount:n0(E.amount),date:E.date||today(),note:String(E.note||'').trim(),createdAt:x&&x.createdAt?x.createdAt:Date.now()};
       if(E.cat==='waste'){d.productId=E.productId||'';d.qty=n0(E.qty)}if(E.cat==='salary'){d.workerId=E.workerId||''}if(E.cat==='ads'&&n0(E.days)>0)d.days=Math.round(n0(E.days));
       b.disabled=true;const ok=await save('expenses',x?x.id:null,d);b.disabled=false;if(ok)closeSheet()}
@@ -1446,27 +1447,42 @@ function openProduct(p){
 
 /* ---------- batch sheet ---------- */
 function openBatch(p){
-  const B={date:today(),raw:'',labor:'',yieldKg:'',note:''};
+  const B={date:today(),raw:'',labor:'',yieldKg:'',note:'',exp:true};
+  const SUP=S.supplies.filter(x=>(x.products||[]).includes(p.id)),PK={},PKT={};
+  const estU=()=>{const y=n0(B.yieldKg);if(!(y>0))return 0;const per=isCnt(p)?1:(n0(p.unitKg)||1);return Math.ceil(y/per-1e-9)};
+  const pkgFill=()=>SUP.forEach(x=>{if(PKT[x.id])return;PK[x.id]=Math.ceil(estU()*(n0(x.per)||1));const el=$('#bp_'+x.id);if(el)el.value=PK[x.id]||''});
   const prev=()=>batchesOf(p.id).slice(0,8).map(b=>`<div class="it" style="cursor:default"><div><b class="num">${esc(b.date)}</b><div class="note num">${b.units!=null?`استلام ${fmt1(n0(b.units))} ${esc(p.unit)}`:`${n0(b.raw)>0?`خامة ${fmt(n0(b.raw))} + يومية ${fmt(n0(b.labor))}`:'من غير تكلفة'} · ${fmt1(n0(b.yieldKg))} ${isCnt(p)?pcN(p):'كيلو'}`}</div></div>
     <div class="end"><b class="num">${n0(b.yieldKg)&&n0(b.raw)>0?fmt1((n0(b.raw)+n0(b.labor))/n0(b.yieldKg)):'—'}</b><div class="note">للكيلو</div><button class="btn del" data-bdel="${esc(b.id)}" style="min-height:36px;padding:2px 6px">مسح</button></div></div>`).join('');
   openSheet(`<div class="row"><h2 class="h" style="margin:0">${isMeat(p)?'استلام':'تجهيزة'} ${esc(p.name)}</h2><button class="btn ghost" data-close>قفل</button></div>
   <p class="note">الكمية بس هي المطلوبة. لو فاكر دفعت كام في الخامة اكتبه، ولو مش فاكر (زي حاجة متجهزة من زمان) سيبه فاضي، والتجهيزة هتتضاف للمخزن عادي ومش هتأثر على حساب التكلفة.</p>
   <div class="two"><label class="f"><span>التاريخ</span><input id="b_date" type="date" value="${B.date}"></label><label class="f"><span>${isCnt(p)?`كام ${pcN(p)}`:'طلع كام كيلو'}</span><input id="b_yieldKg" type="number" inputmode="decimal"></label></div>
   <div class="two"><label class="f"><span>دفعت في الخامة (اختياري)</span><input id="b_raw" type="number" inputmode="decimal"></label><label class="f"><span>اليومية (اختياري)</span><input id="b_labor" type="number" inputmode="decimal" value="${B.labor}"></label></div>
-  ${packCalcHTML(p,'bpc')}<label class="f"><span>ملاحظة (عدد الكرنبات، نوع الطماطم…)</span><input id="b_note"></label>
+  ${packCalcHTML(p,'bpc')}
+  ${SUP.length?`<div class="h2">التغليف اللي استخدمته</div><p class="note" style="margin-top:0">هيتشال من مخزن التغليف. الرقم متحسب من الكمية، عدّله لو استخدمت غيره.</p>${SUP.map(x=>`<div class="two" style="align-items:end"><div><b>${esc(x.name)}</b><div class="note">عندك ${fmt(n0(x.qty))} ${esc(x.unit||'')}</div></div><label class="f" style="margin:0"><span>استخدمت كام</span><input id="bp_${esc(x.id)}" data-bpk="${esc(x.id)}" type="number" inputmode="decimal"></label></div>`).join('')}`:`<p class="note">💡 لو بتعبّي الصنف ده في أطباق أو برطمانات، اربطها بيه من المخزن ← مستلزمات التغليف، وهتتخصم لوحدها هنا.</p>`}
+  <label class="f" id="bexpL" style="display:flex;gap:8px;align-items:center" hidden><input type="checkbox" id="b_exp" checked style="width:22px;height:22px"><span>سجّل اللي دفعته (الخامة + اليومية) في المصاريف</span></label>
+  <label class="f"><span>ملاحظة (عدد الكرنبات، نوع الطماطم…)</span><input id="b_note"></label>
   <div id="bcalc" class="card sumc"></div><button class="btn o full" data-save>احفظ التجهيزة</button>
   <div class="h2">التجهيزات اللي فاتت</div><div id="bprev">${prev()||'<div class="note">لسه مفيش.</div>'}</div>`);
   const calc=()=>{const y=n0(B.yieldKg),c=n0(B.raw)+n0(B.labor);
     $('#bcalc').innerHTML=y>0&&c>0?`<div class="row"><span>${isCnt(p)?'ال'+pcN(p):'الكيلو'} طلع عليك</span><b class="num">${fmt1(c/y)} جنيه</b></div><div class="note">الوحدة (${esc(p.unit)}) بالتغليف ≈ ${fmt1(c/y*(n0(p.unitKg)||1)+n0(p.pack))} · بتتباع ${fmt(n0(p.price))}</div>`:n0(B.yieldKg)>0?'<span class="note">هتتضاف للمخزن من غير تكلفة.</span>':'<span class="note">اكتب الكمية.</span>'};
+  const expVis=()=>{const el=$('#bexpL');if(el)el.hidden=!(n0(B.raw)+n0(B.labor)>0)};
   calc();
-  sheetIn.oninput=e=>{const t=e.target;if(t.id&&t.id.startsWith('b_')){B[t.id.slice(2)]=t.value;calc()}};
-  packCalcBind(p,'bpc',v=>{B.yieldKg=v;$('#b_yieldKg').value=v;calc()});
+  sheetIn.oninput=e=>{const t=e.target;if(t.id==='b_exp'){B.exp=t.checked;return}if(t.dataset&&t.dataset.bpk){PK[t.dataset.bpk]=t.value;PKT[t.dataset.bpk]=1;return}
+    if(t.id&&t.id.startsWith('b_')){B[t.id.slice(2)]=t.value;calc();expVis();if(t.id==='b_yieldKg')pkgFill()}};
+  sheetIn.onchange=e=>{if(e.target.id==='b_exp')B.exp=e.target.checked};
+  packCalcBind(p,'bpc',v=>{B.yieldKg=v;$('#b_yieldKg').value=v;calc();pkgFill()});
   sheetIn.onclick=async e=>{const b=e.target.closest('button');if(!b)return;
     if('close' in b.dataset)closeSheet();
-    else if(b.dataset.bdel)confirmDo(b,async()=>{await del('batches',b.dataset.bdel);setTimeout(()=>{const el=$('#bprev');if(el)el.innerHTML=prev()},400)});
-    else if('save' in b.dataset){if(!(n0(B.yieldKg)>0)){toast('اكتب الكمية');return}const hasC=n0(B.raw)>0;
-      b.disabled=true;const ok=await save('batches',null,{productId:p.id,date:B.date||today(),raw:hasC?n0(B.raw):0,labor:hasC?n0(B.labor):0,yieldKg:n0(B.yieldKg),note:String(B.note||'').trim(),createdAt:Date.now()});
-      b.disabled=false;if(ok)closeSheet()}}}
+    else if(b.dataset.bdel)confirmDo(b,async()=>{const bt=S.batches.find(x=>x.id===b.dataset.bdel);await del('batches',b.dataset.bdel);
+      if(bt){for(const [sid,n] of Object.entries(bt.pkg||{})){const x=S.supplies.find(y=>y.id===sid);if(x&&n0(n))await db.collection('supplies').doc(sid).update({qty:n0(x.qty)+n0(n)}).catch(()=>{})}
+        const ex=S.expenses.find(x=>x.batchId===bt.id);if(ex)await del('expenses',ex.id)}
+      setTimeout(()=>{const el=$('#bprev');if(el)el.innerHTML=prev()},400)});
+    else if('save' in b.dataset){if(!(n0(B.yieldKg)>0)){toast('اكتب الكمية');return}const hasC=n0(B.raw)>0||n0(B.labor)>0;
+      const pkg={};SUP.forEach(x=>{const n=n0(PK[x.id]);if(n>0)pkg[x.id]=n});
+      b.disabled=true;const bid='b'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);const ok=await save('batches',bid,{productId:p.id,date:B.date||today(),raw:n0(B.raw)>0?n0(B.raw):0,labor:n0(B.raw)>0?n0(B.labor):0,yieldKg:n0(B.yieldKg),note:String(B.note||'').trim(),...(Object.keys(pkg).length?{pkg}:{}),createdAt:Date.now()});
+      if(ok){for(const [sid,n] of Object.entries(pkg)){const x=S.supplies.find(y=>y.id===sid);if(x)await db.collection('supplies').doc(sid).update({qty:Math.max(0,n0(x.qty)-n)}).catch(()=>toast('التغليف ماتخصمش'))}
+        if(hasC&&B.exp)await save('expenses',null,{cat:'stock',amount:n0(B.raw)+n0(B.labor),date:B.date||today(),note:`تجهيزة ${p.name}${n0(B.labor)?` (خامة ${fmt(n0(B.raw))} + يومية ${fmt(n0(B.labor))})`:''}`,batchId:bid,productId:p.id,createdAt:Date.now()})}
+      b.disabled=false;if(ok){toast(Object.keys(pkg).length?'اتسجلت ✓ واتخصم التغليف':'اتسجلت ✓');closeSheet()}}}}
 
 function openReceive(p){
   const B={date:today(),units:'',note:''};
@@ -1534,16 +1550,36 @@ function openCount(p){
 
 /* ---------- supplies ---------- */
 function openSupply(x){
-  const X=x?clone(x):{name:'',unit:'قطعة',qty:'',min:''};
-  openSheet(`<div class="row"><h2 class="h" style="margin:0">${x?'تعديل':'صنف جديد'}</h2><button class="btn ghost" data-close>قفل</button></div>
-  <label class="f" style="margin-top:12px"><span>الاسم (أطباق كبيرة، برطمان 250، استرتش…)</span><input id="u_name" value="${esc(X.name)}"></label>
+  const X=x?clone(x):{name:'',unit:'قطعة',qty:'',min:'',price:'',per:1,products:[]};X.products=Array.isArray(X.products)?X.products:[];if(X.per==null)X.per=1;
+  const chips=()=>sortP(S.products).map(p=>`<button type="button" class="chip ${X.products.includes(p.id)?'o':''}" data-slink="${esc(p.id)}">${esc(p.name)}</button>`).join('');
+  openSheet(`<div class="row"><h2 class="h" style="margin:0">${x?'تعديل':'صنف تغليف جديد'}</h2><button class="btn ghost" data-close>قفل</button></div>
+  <label class="f" style="margin-top:12px"><span>الاسم (أطباق ورق العنب، برطمان 250، استرتش…)</span><input id="u_name" value="${esc(X.name)}"></label>
   <div class="three"><label class="f"><span>الوحدة</span><input id="u_unit" value="${esc(X.unit)}"></label><label class="f"><span>الموجود</span><input id="u_qty" type="number" inputmode="decimal" value="${esc(X.qty)}"></label><label class="f"><span>نبهني تحت</span><input id="u_min" type="number" inputmode="decimal" value="${esc(X.min)}"></label></div>
+  <label class="f"><span>سعر الواحدة (جنيه)</span><input id="u_price" type="number" inputmode="decimal" value="${esc(X.price)}" placeholder="مثلًا 2"></label>
+  <div class="h2">بيتستخدم مع</div><p class="note" style="margin-top:0">اختار الأصناف اللي بتتعبى في ده، وأول ما تسجل تجهيزة منها الدفتر هيخصم اللي استخدمته من هنا لوحده.</p>
+  <div class="chips" id="slinks">${chips()||'<span class="note">مفيش أصناف لسه.</span>'}</div>
+  <label class="f"><span>كام واحدة لكل علبة بتتباع؟</span><input id="u_per" type="number" inputmode="decimal" value="${esc(X.per)}"></label>
   <button class="btn o full" data-save>احفظ</button>${x&&isOwner()?'<button class="btn del full" data-del>امسح</button>':''}`);
   sheetIn.oninput=e=>{const t=e.target;if(t.id&&t.id.startsWith('u_'))X[t.id.slice(2)]=t.value};
   sheetIn.onclick=async e=>{const b=e.target.closest('button');if(!b)return;if('close' in b.dataset)return closeSheet();
+    if(b.dataset.slink){const id=b.dataset.slink;X.products=X.products.includes(id)?X.products.filter(y=>y!==id):[...X.products,id];b.classList.toggle('o');return}
     if('save' in b.dataset){if(!String(X.name).trim()){toast('اكتب الاسم');return}b.disabled=true;
-      const ok=await save('supplies',x?x.id:null,{name:String(X.name).trim(),unit:String(X.unit||'').trim(),qty:n0(X.qty),min:n0(X.min)});b.disabled=false;if(ok)closeSheet()}
+      const ok=await save('supplies',x?x.id:null,{...(x||{}),name:String(X.name).trim(),unit:String(X.unit||'').trim(),qty:n0(X.qty),min:n0(X.min),price:n0(X.price),per:n0(X.per)||1,products:X.products});b.disabled=false;if(ok)closeSheet()}
     else if('del' in b.dataset)confirmDo(b,async()=>{if(await del('supplies',x.id))closeSheet()})}}
+function openSupBuy(x){const B={qty:'',paid:'',date:today(),exp:true};
+  openSheet(`<div class="row"><h2 class="h" style="margin:0">🛒 اشتريت ${esc(x.name)}</h2><button class="btn ghost" data-close>قفل</button></div>
+  <div class="two" style="margin-top:12px"><label class="f"><span>اشتريت كام ${esc(x.unit||'')}</span><input id="sb_qty" type="number" inputmode="decimal"></label><label class="f"><span>دفعت كام (جنيه)</span><input id="sb_paid" type="number" inputmode="decimal"></label></div>
+  <label class="f"><span>التاريخ</span><input id="sb_date" type="date" value="${B.date}"></label>
+  <label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="sb_exp" checked style="width:22px;height:22px"><span>سجّل اللي دفعته في المصاريف</span></label>
+  <div id="sbN" class="note"></div><button class="btn o full" data-save>احفظ</button>`);
+  const upd=()=>{const q=n0(B.qty),pd=n0(B.paid);$('#sbN').textContent=q>0&&pd>0?`الواحدة طلعت بـ ${fmt1(pd/q)} جنيه، والموجود هيبقى ${fmt(n0(x.qty)+q)} ${x.unit||''}`:q>0?`الموجود هيبقى ${fmt(n0(x.qty)+q)} ${x.unit||''}`:''};
+  sheetIn.oninput=e=>{const t=e.target;if(t.id==='sb_exp'){B.exp=t.checked;return}if(t.id&&t.id.startsWith('sb_'))B[t.id.slice(3)]=t.value;upd()};
+  sheetIn.onchange=e=>{if(e.target.id==='sb_exp')B.exp=e.target.checked};
+  sheetIn.onclick=async e=>{const b=e.target.closest('button');if(!b)return;if('close' in b.dataset)return closeSheet();
+    if('save' in b.dataset){const q=n0(B.qty),pd=n0(B.paid);if(!(q>0)){toast('اكتب العدد');return}b.disabled=true;
+      const ok=await save('supplies',x.id,{...x,qty:n0(x.qty)+q,...(pd>0?{price:Math.round(pd/q*100)/100}:{})});
+      if(ok&&B.exp&&pd>0)await save('expenses',null,{cat:'stock',amount:pd,date:B.date||today(),note:`اشتريت ${fmt(q)} ${x.unit||''} ${x.name}`.replace(/\s+/g,' ').trim(),supplyId:x.id,createdAt:Date.now()});
+      b.disabled=false;if(ok){toast('اتسجل ✓');closeSheet()}}}}
 let supT={};
 async function setSup(id,q){const x=S.supplies.find(y=>y.id===id);if(!x)return;x.qty=Math.max(0,q);render();clearTimeout(supT[id]);
   supT[id]=setTimeout(async()=>{try{await db.collection('supplies').doc(id).update({qty:x.qty})}catch(e){toast('ماتحفظش، جرب تاني')}},700)}
@@ -1586,7 +1622,7 @@ function openOffer(o){
 /* ---------- global events ---------- */
 document.addEventListener('click',e=>{
   if(e.target.closest('#sheetIn'))return;
-  const t=e.target.closest('[data-tab],[data-p],[data-order],[data-new],[data-exp],[data-qe],[data-pedit],[data-batch],[data-oedit],[data-iv],[data-close],[data-settings],[data-count],[data-sup],[data-sinc],[data-sdec],[data-of],[data-deliver],[data-wedit],[data-wpay],[data-wled],[data-custnew],[data-ctf],[data-cedit],[data-moves],[data-waste],[data-login],[data-logout],#meBtn,[data-team],[data-settings],[data-rep],[data-osort],[data-csort],[data-pf],[data-cats],[data-pubnow]');if(!t)return;
+  const t=e.target.closest('[data-tab],[data-p],[data-order],[data-new],[data-exp],[data-qe],[data-pedit],[data-batch],[data-oedit],[data-iv],[data-close],[data-settings],[data-count],[data-sup],[data-sbuy],[data-sinc],[data-sdec],[data-of],[data-deliver],[data-wedit],[data-wpay],[data-wled],[data-custnew],[data-ctf],[data-cedit],[data-moves],[data-waste],[data-login],[data-logout],#meBtn,[data-team],[data-settings],[data-rep],[data-osort],[data-csort],[data-pf],[data-cats],[data-pubnow]');if(!t)return;
   const d=t.dataset;
   if('close' in d)return closeSheet();
   if('login' in d)return doLogin();
@@ -1621,6 +1657,7 @@ document.addEventListener('click',e=>{
   if(d.count)return openCount(prod(d.count));
   if(d.moves)return openMoves(prod(d.moves));
   if(d.waste){const pp=prod(d.waste);openExp(null,'waste',d.waste);setTimeout(()=>{const el=$('#e_productId');if(el){el.value=d.waste;el.dispatchEvent(new Event('input',{bubbles:true}))}},0);return}
+  if(d.sbuy){const x=S.supplies.find(y=>y.id===d.sbuy);if(x)openSupBuy(x);return}
   if('sup' in d)return openSupply(d.sup?S.supplies.find(x=>x.id===d.sup):null);
   if(d.sinc||d.sdec){const id=d.sinc||d.sdec,x=S.supplies.find(y=>y.id===id);return setSup(id,n0(x&&x.qty)+(d.sinc?1:-1))}
   if('oedit' in d)return openOffer(d.oedit?offer(d.oedit):null)});
@@ -1888,7 +1925,7 @@ function waBind(o){
 addEventListener('resize',()=>{if(waIsOpen())waDraw()});
 
 // auto-update: لو فيه نسخة أحدث من الدفتر، يحدّث نفسه لوحده (عشان نسخة قديمة مفتوحة ماتبوّظش الموقع)
-const BUILD='b202611280501';
+const BUILD='b202611290651';
 async function chkUpd(){try{const t=await (await fetch('./index.html?u='+Date.now(),{cache:'no-store'})).text();if(t.includes("BUILD='b")&&!t.includes("BUILD='"+BUILD+"'")){const busy=!document.getElementById('sheet').hidden||document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);if(!busy)location.reload();else window.__fzUpd=true}}catch(_){}}
 setInterval(chkUpd,5*60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)chkUpd()});setTimeout(chkUpd,20e3);
 
