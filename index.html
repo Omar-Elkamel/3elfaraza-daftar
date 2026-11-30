@@ -279,10 +279,21 @@ function openSheet(h){sheetIn.innerHTML=h;sheetIn.onclick=sheetIn.oninput=sheetI
 function closeSheet(){sheet.hidden=true;sheetIn.innerHTML='';if(window.__fzUpd)setTimeout(()=>location.reload(),300)}
 function confirmDo(b,fn){if(b.dataset.armed){fn()}else{b.dataset.armed='1';const t=b.textContent;b.textContent='متأكد؟ اضغط تاني';setTimeout(()=>{delete b.dataset.armed;b.textContent=t},3000)}}
 window.__fzL={get S(){return S},get ME(){return ME},save:(...a)=>save(...a),today:()=>today(),cat:()=>buildCatalog(),pub:f=>publishSite(f),doc:p=>db.doc(p)};
-async function save(col,id,data){
-  try{if(id)await db.collection(col).doc(id).set(data);else await db.collection(col).add(data);toast('اتحفظ ✓');return true}
+const LOGCOLS={orders:1,expenses:1,products:1,offers:1,batches:1,supplies:1,customers:1,adjust:1,settings:1};
+const localDoc=(col,id)=>{if(col==='settings'&&id==='main')return S.settings&&S.settings._at?S.settings:null;const L=S[col];return Array.isArray(L)?L.find(x=>x.id===id)||null:null};
+const strip=o=>{if(!o)return o;const {id,_by,_at,...r}=o;return r};
+function logIt(act,col,id,before,after){if(!LOGCOLS[col]||!db)return;try{
+  const d={act,col,id:String(id||''),at:Date.now(),by:(ME&&ME.email)||'',label:logLabel(col,before,after,act).slice(0,200)};
+  if(before)d.before=strip(before);if(act==='add'&&after)d.after=strip(after);
+  const js=JSON.stringify(d);if(js.length>600000){delete d.before;d.big=1}
+  db.collection('log').add(d).catch(()=>{})}catch(_){}}
+async function save(col,id,data){const before=id?localDoc(col,id):null;
+  try{let nid=id;if(id)await db.collection(col).doc(id).set(data);else{const r=await db.collection(col).add(data);nid=r&&r.id}toast('اتحفظ ✓');logIt(id?(before?'edit':'add'):'add',col,nid,before,data);return true}
   catch(e){toast(e&&e.code==='quota_exceeded'?'المساحة اتملت — امسح حاجات قديمة':'ماتحفظش، جرب تاني');return false}}
-async function del(col,id){try{await db.collection(col).doc(id).delete();toast('اتمسح');return true}catch(e){toast('ماتمسحش، جرب تاني');return false}}
+async function saveSet(d){const before=S.settings&&S.settings._at?clone(S.settings):null;
+  try{await db.doc('settings/main').update(d);toast('اتحفظ ✓');logIt('edit','settings','main',before,d);return true}
+  catch(e){try{await db.doc('settings/main').set({...DEF,...d});toast('اتحفظ ✓');return true}catch(_){toast('ماتحفظش، جرب تاني');return false}}}
+async function del(col,id){const before=localDoc(col,id);try{await db.collection(col).doc(id).delete();toast('اتمسح');logIt('del',col,id,before,null);return true}catch(e){toast('ماتمسحش، جرب تاني');return false}}
 
 /* ---------- costing ---------- */
 const prod=id=>S.products.find(p=>p.id===id);
@@ -680,7 +691,7 @@ function openCash(){const D=cashBy(),U=unpaid();
   <div class="h2">أوردرات لسه ما اتدفعتش (${U.length})</div>
   ${U.length?U.map(o=>`<div class="it" style="cursor:default;align-items:center"><div><b>${esc(o.name||'زبون')}</b><div class="note">${esc(o.date)}${o.phone?' · '+esc(o.phone):''}</div></div><div class="end"><b class="num">${fmt(n0(o.total)+n0(o.delivery))}</b><button class="btn ghost" data-paid="${esc(o.id)}" style="min-height:34px;padding:2px 10px;font-size:13px;margin-top:4px">اتدفع ✓</button></div></div>`).join(''):'<div class="note">مفيش.</div>'}`);
   sheetIn.onclick=async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if('close' in d)return closeSheet();
-    if(d.keep){b.disabled=true;await save('settings','main',{...S.settings,drvKeep:d.keep==='1'});setTimeout(openCash,400);return}
+    if(d.keep){b.disabled=true;await saveSet({drvKeep:d.keep==='1'});setTimeout(openCash,400);return}
     if(d.paid){b.disabled=true;try{await db.collection('orders').doc(d.paid).update({paid:true,paidAt:Date.now(),updatedAt:Date.now()});toast('اتسجل ✓');setTimeout(openCash,400)}catch(_){toast('ماتحفظش، جرب تاني');b.disabled=false}return}
     if(d.settle)confirmDo(b,async()=>{const x=cashBy().find(y=>y.email===d.settle);if(!x)return;b.disabled=true;
       try{await Promise.all(x.os.map(o=>db.collection('orders').doc(o.id).update({settled:true,settledAt:Date.now(),settledBy:ME.email})));toast('اتسجل إنك استلمت ✓');setTimeout(openCash,500)}catch(_){toast('ماتحفظش، جرب تاني');b.disabled=false}})}}
@@ -750,7 +761,7 @@ function toolsCard(){const D=isOwner()?cashBy():[],owe=D.reduce((a,x)=>a+x.owe,0
   const btn=(r,t,x)=>`<button class="btn ghost" data-rep="${r}" style="min-height:44px;font-size:14px">${t}${x?` <span class="pill o">${x}</span>`:''}</button>`;
   return `${old&&S.orders.length?`<div class="warn" data-rep="backup" style="cursor:pointer">💾 ${lb?`آخر نسخة احتياطية من ${daysAgo(lb)} يوم`:'لسه ما عملتش نسخة احتياطية'}. اضغط هنا تنزّلها.</div>`:''}
   <div class="card"><h2 class="h">أدوات</h2><div class="grid" style="grid-template-columns:1fr 1fr;gap:8px">
-  ${matchMedia('(display-mode: standalone)').matches||navigator.standalone?'':btn('install','📲 ثبّت التطبيق')}${btn('prep','📋 قايمة التجهيز')}${btn('today','📅 خطة النهارده')}${btn('wa','💬 واتساب',S.wa.filter(c=>n0(c.unread)>0).length||'')}${btn('notif','🔔 تنبيه أوردرات الموقع')}${(S.notify||[]).length?btn('notify','🔔 مستنيين أصناف',(S.notify||[]).length):''}${isOwner()?btn('siteset','⚙️ إعدادات طلبات الموقع'):''}${btn('dispatch','🛵 ابعت لمندوب')}${(()=>{const n=fuDue().length;return btn('follow','💬 متابعة بعد التسليم',n||'')})()}${isOwner()?btn('close','🔒 تقفيل اليوم')+btn('cash','💵 حساب المناديب',owe?fmt(owe):U?U+' مادفعش':'')+btn('due','🔁 المفروض يطلبوا',(()=>{const n=dueCustomers().length;return n||''})())+btn('supplier','🛒 طلبية المورد')+btn('lapsed','⏰ عملاء بطلوا يطلبوا')+btn('ads','📣 تقرير الإعلانات')+btn('week','📅 ملخص الأسبوع')+btn('price','🧮 لو غيرت السعر')+btn('loyal','🎁 خصم الولاء')+btn('couriers','🛵 المناديب')+btn('backup','💾 نسخة احتياطية'):''}</div></div>`}
+  ${matchMedia('(display-mode: standalone)').matches||navigator.standalone?'':btn('install','📲 ثبّت التطبيق')}${btn('prep','📋 قايمة التجهيز')}${btn('today','📅 خطة النهارده')}${isOwner()?btn('log','🕘 سجل الحركات'):''}${btn('wa','💬 واتساب',S.wa.filter(c=>n0(c.unread)>0).length||'')}${btn('notif','🔔 تنبيه أوردرات الموقع')}${(S.notify||[]).length?btn('notify','🔔 مستنيين أصناف',(S.notify||[]).length):''}${isOwner()?btn('siteset','⚙️ إعدادات طلبات الموقع'):''}${btn('dispatch','🛵 ابعت لمندوب')}${(()=>{const n=fuDue().length;return btn('follow','💬 متابعة بعد التسليم',n||'')})()}${isOwner()?btn('close','🔒 تقفيل اليوم')+btn('cash','💵 حساب المناديب',owe?fmt(owe):U?U+' مادفعش':'')+btn('due','🔁 المفروض يطلبوا',(()=>{const n=dueCustomers().length;return n||''})())+btn('supplier','🛒 طلبية المورد')+btn('lapsed','⏰ عملاء بطلوا يطلبوا')+btn('ads','📣 تقرير الإعلانات')+btn('week','📅 ملخص الأسبوع')+btn('price','🧮 لو غيرت السعر')+btn('loyal','🎁 خصم الولاء')+btn('couriers','🛵 المناديب')+btn('backup','💾 نسخة احتياطية'):''}</div></div>`}
 function myCashBanner(){if(isOwner())return '';const x=cashBy().find(y=>y.email===ME.email);return x?(x.owe<0?`<div class="warn">💵 ليك عند صاحب الدفتر <b class="num">${fmt(-x.owe)}</b> جنيه حق توصيل.</div>`:`<div class="warn">💵 معاك <b class="num">${fmt(x.owe)}</b> جنيه من ${x.os.length} أوردر لسه ما سلّمتهاش.</div>`):''}
 
 function openWA(url){const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),500)}
@@ -848,7 +859,7 @@ function openSiteSet(){const st=S.settings||{},C={max:n0((st.cap||{}).max)||'',o
     if(d.ssw!=null){const i=+d.ssw;C.offW=C.offW.includes(i)?C.offW.filter(x=>x!==i):[...C.offW,i];draw()}
     else if(d.ssdel){C.offD=C.offD.filter(x=>x!==d.ssdel);draw()}
     else if('ssadd' in d){const v=$('#ss_d').value;if(v&&!C.offD.includes(v)){C.offD.push(v);C.offD.sort()}draw()}
-    else if('sssave' in d){b.disabled=true;const ok=await save('settings','main',{...S.settings,cap:{max:n0(C.max),offW:C.offW,offD:C.offD},payInsta:String(P.insta).trim(),payWallet:String(P.wallet).trim()});b.disabled=false;if(ok)closeSheet()}}}
+    else if('sssave' in d){b.disabled=true;const ok=await saveSet({cap:{max:n0(C.max),offW:C.offW,offD:C.offD},payInsta:String(P.insta).trim(),payWallet:String(P.wallet).trim()});b.disabled=false;if(ok)closeSheet()}}}
 
 // shared: kg sold per product in a window
 function soldMap(from){const m={};S.orders.forEach(o=>{if(o.status==='cancel'||(o.date||'')<from)return;(o.lines||[]).forEach(l=>{
@@ -945,7 +956,7 @@ function dispatchMsg(c,os){const L=[`السلام عليكم يا ${c.name}`,`أ
   const tot=os.reduce((a,o)=>a+collectAmt(o),0);L.push(`إجمالي اللي هتحصله: ${fmt(tot)} جنيه`);return L.join('\n')}
 async function migCats(){if(window._migC||!S._setLoaded||S.settings.catsV1||!S.products.length||!db)return;window._migC=1;
   for(const p of S.products){if(MEATNM.test(p.name||'')&&(!p.cat||p.cat==='veg'))await save('products',p.id,{...p,cat:'meat',updatedAt:Date.now()})}
-  await save('settings','main',{...S.settings,catsV1:1})}
+  await saveSet({catsV1:1})}
 function openCats(){const C=clone(CATS());
   const cnt=k=>S.products.filter(p=>pcat(p)===k).length;
   const draw=()=>{$('#catlist').innerHTML=C.map((c,i)=>`<div style="padding:8px 0;border-bottom:1px solid #eee">
@@ -966,7 +977,7 @@ function openCats(){const C=clone(CATS());
     if('cadd' in d){const nm=$('#cat_new').value.trim();if(!nm)return;C.push({k:'c'+Date.now().toString(36),name:nm,kind:'prep'});$('#cat_new').value='';draw();return}
     if('save' in d){const L=C.filter(c=>c.name.trim()).map(c=>({...c,name:c.name.trim()}));if(!L.length)return toast('لازم قسم واحد على الأقل');
       b.disabled=true;const gone=CATS().map(c=>c.k).filter(k=>!L.some(c=>c.k===k));
-      const ok=await save('settings','main',{...S.settings,cats:L});
+      const ok=await saveSet({cats:L});
       if(ok&&gone.length){for(const p of S.products.filter(p=>gone.includes(p.cat)))await save('products',p.id,{...p,cat:L[0].k,updatedAt:Date.now()})}
       b.disabled=false;if(ok){closeSheet();toast('الأقسام اتحفظت')}}}}
 function openCouriers(){const C=clone(couriers());
@@ -980,7 +991,7 @@ function openCouriers(){const C=clone(couriers());
     if('cadd' in d){const nm=$('#c_name').value.trim(),ph=$('#c_phone').value.trim();if(!nm||normPh(ph).length<10){toast('اكتب الاسم ورقم صحيح');return}C.push({id:'k'+Date.now().toString(36),name:nm,phone:ph});$('#c_name').value='';$('#c_phone').value='';draw()}
     else if(d.crm){C.splice(+d.crm,1);draw()}
     else if('save' in d){const nm=$('#c_name').value.trim(),ph=$('#c_phone').value.trim();if(nm&&normPh(ph).length>=10)C.push({id:'k'+Date.now().toString(36),name:nm,phone:ph});
-      b.disabled=true;const ok=await save('settings','main',{...S.settings,couriers:C});b.disabled=false;if(ok)closeSheet()}}}
+      b.disabled=true;const ok=await saveSet({couriers:C});b.disabled=false;if(ok)closeSheet()}}}
 function openDispatch(){const C=couriers(),sel=new Set();let cid=(C[0]||{}).id||'';
   const pend=S.orders.filter(o=>o.status==='new'&&!o.pickup).sort((a,b)=>((a.ddate||'9')+(a.dtime||'')).localeCompare((b.ddate||'9')+(b.dtime||'')));
   if(!C.length){openSheet(`${sheetHead('🛵 ابعت لمندوب')}<div class="empty">لسه ما ضفتش مناديب.<br>${isOwner()?'<button class="btn o" data-cman style="margin-top:10px">+ ضيف مندوب</button>':'اطلب من صاحب الدفتر يضيفهم.'}</div>`);
@@ -1093,7 +1104,7 @@ function openClose(day){day=day||today();const x=dayCash(day),D=cashBy();
   sheetIn.oninput=e=>{if(e.target.id==='cl_cnt')diff()};
   sheetIn.onclick=async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if('close' in d)return closeSheet();if(d.cday)return openClose(d.cday);
     if('csave' in d){const v=$('#cl_cnt').value;if(v===''){toast('اكتب الفلوس اللي معاك');return}const cl={...(S.settings.closes||{})};cl[day]={counted:n0(v),expected:x.exp,at:Date.now()};
-      Object.keys(cl).sort().slice(0,-60).forEach(k=>delete cl[k]);b.disabled=true;const ok=await save('settings','main',{...S.settings,closes:cl});b.disabled=false;if(ok)closeSheet();return}
+      Object.keys(cl).sort().slice(0,-60).forEach(k=>delete cl[k]);b.disabled=true;const ok=await saveSet({closes:cl});b.disabled=false;if(ok)closeSheet();return}
     if('cwa' in d){const v=$('#cl_cnt').value,t=[`ملخص ع الفرازة - ${day}`,'',`أوردرات اتسجلت: ${x.os.length} بـ ${fmt(x.sales)} جنيه`,`اتسلم: ${x.dl.length}`,`مصاريف: ${fmt(x.out)} جنيه`,`المفروض في الخزنة: ${fmt(x.exp)} جنيه`,...(v!==''?[`معايا فعلًا: ${fmt(n0(v))} جنيه`]:[]),...(D.length?[`مع المناديب: ${fmt(D.reduce((a,y)=>a+y.owe,0))} جنيه`]:[])].join('\n');
       openWA(`https://wa.me/?text=${encodeURIComponent(t)}`,'_blank')}}}
 
@@ -1107,7 +1118,7 @@ function openLoyalty(){const L={...loyal()};
   <div class="two"><label class="f"><span>كل كام أوردر (0 = مقفول)</span><input id="ly_e" type="number" inputmode="numeric" value="${n0(L.every)}"></label><label class="f"><span>نسبة الخصم %</span><input id="ly_p" type="number" inputmode="decimal" value="${n0(L.pct)}"></label></div>
   <button class="btn o full" data-save>احفظ</button>`);
   sheetIn.onclick=async e=>{const b=e.target.closest('button');if(!b)return;if('close' in b.dataset)return closeSheet();
-    if('save' in b.dataset){b.disabled=true;const ok=await save('settings','main',{...S.settings,loyalty:{every:Math.round(n0($('#ly_e').value)),pct:n0($('#ly_p').value)}});b.disabled=false;if(ok)closeSheet()}}}
+    if('save' in b.dataset){b.disabled=true;const ok=await saveSet({loyalty:{every:Math.round(n0($('#ly_e').value)),pct:n0($('#ly_p').value)}});b.disabled=false;if(ok)closeSheet()}}}
 
 /* ---------- branded invoice image ---------- */
 let LOGO=null;const logoImg=()=>LOGO||(LOGO=new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src='logo-white.png'}));
@@ -1320,7 +1331,7 @@ function openWorker(w){const W=clone(S.settings.workers||[]),X=w?clone(w):{id:'w
   sheetIn.onclick=async e=>{const b=e.target.closest('button');if(!b)return;if('close' in b.dataset)return closeSheet();
     if(b.dataset.wt){X.type=b.dataset.wt;sheetIn.querySelectorAll('[data-wt]').forEach(x=>x.classList.toggle('on',x===b));$('#w_pk').hidden=X.type!=='sale';$('#w_rl').textContent=X.type==='sale'?(X.pct?'النسبة %':'كام جنيه على البيعة'):X.type==='order'?'كام جنيه على الأوردر':'المرتب';return}
     if(b.dataset.wp){X.pct=b.dataset.wp==='1';sheetIn.querySelectorAll('[data-wp]').forEach(x=>x.classList.toggle('on',x===b));$('#w_rl').textContent=X.pct?'النسبة %':'كام جنيه على البيعة';return}
-    const persist=async L=>{b.disabled=true;const ok=await save('settings','main',{...S.settings,workers:L});b.disabled=false;if(ok)closeSheet()};
+    const persist=async L=>{b.disabled=true;const ok=await saveSet({workers:L});b.disabled=false;if(ok)closeSheet()};
     if('save' in b.dataset){if(!String(X.name).trim()||!(n0(X.rate)>0)){toast('اكتب الاسم والمبلغ');return}const it={id:X.id,name:String(X.name).trim(),type:X.type,pct:X.type==='sale'&&!!X.pct,rate:n0(X.rate),start:X.start||today()};
       const i=W.findIndex(y=>y.id===it.id);if(i>=0)W[i]=it;else W.push(it);persist(W)}
     else if('del' in b.dataset)confirmDo(b,()=>persist(W.filter(y=>y.id!==X.id)))}}
@@ -1363,7 +1374,7 @@ function openSettings(){
     if('close' in b.dataset)closeSheet();
     else if('addf' in b.dataset){T.fixed.push({name:'',amount:0});$('#frows').innerHTML=rows()}
     else if(b.dataset.rm){T.fixed.splice(+b.dataset.rm,1);$('#frows').innerHTML=rows()}
-    else if('save' in b.dataset){b.disabled=true;const ok=await save('settings','main',{stockStart:S.settings.stockStart||today(),adsDaily:n0(T.adsDaily),fixed:T.fixed.filter(f=>f.name.trim()).map(f=>({name:f.name.trim(),amount:n0(f.amount)}))});b.disabled=false;if(ok)closeSheet()}}}
+    else if('save' in b.dataset){b.disabled=true;const ok=await saveSet({stockStart:S.settings.stockStart||today(),adsDaily:n0(T.adsDaily),fixed:T.fixed.filter(f=>f.name.trim()).map(f=>({name:f.name.trim(),amount:n0(f.amount)}))});b.disabled=false;if(ok)closeSheet()}}}
 
 /* ---------- product sheet ---------- */
 function openProduct(p){
@@ -1427,7 +1438,7 @@ function openProduct(p){
     else if(b.dataset.pc){P.cat=b.dataset.pc;sheetIn.querySelectorAll('[data-pc]').forEach(x=>x.classList.toggle('o',x===b))}
     else if(b.dataset.pcnew){const bx=$('#pcNewBox');bx.hidden=!bx.hidden;if(!bx.hidden)$('#pcNewName').focus()}
     else if(b.dataset.pcnewok){const nm=$('#pcNewName').value.trim();if(!nm)return;const k='c'+Date.now().toString(36);
-      b.disabled=true;const ok=await save('settings','main',{...S.settings,cats:[...CATS(),{k,name:nm,kind:'prep'}]});b.disabled=false;if(!ok)return;
+      b.disabled=true;const ok=await saveSet({cats:[...CATS(),{k,name:nm,kind:'prep'}]});b.disabled=false;if(!ok)return;
       P.cat=k;syncCats();PCAT[k]=nm;if(!PCK.includes(k))PCK.push(k);
       $('#pcRow').insertAdjacentHTML('afterbegin','');$('#pcRow').innerHTML=PCK.map(c=>`<button class="chip ${c===k?'o':''}" data-pc="${c}">${esc(PCAT[c])}</button>`).join('')+'<button class="chip" data-pcnew="1">+ قسم جديد</button>';
       $('#pcNewBox').hidden=true;$('#pcNewName').value=''}
@@ -1638,7 +1649,7 @@ document.addEventListener('click',e=>{
   if(d.iv){S.iv=d.iv;render();return}
   if(d.of){S.of=d.of;render();return}
   if(!db)return toast('الدفتر لسه بيحمّل');
-  if(d.rep){e.stopPropagation();const f={prep:()=>openPrep(),notif:openNotif,siteset:openSiteSet,pf:()=>showProof(d.id),today:openToday,wa:()=>openWa(),notify:openNotifyList,due:openDue,supplier:()=>openSupplier(),cash:openCash,lapsed:()=>openLapsed(),ads:()=>openAds(),week:()=>openWeek(),backup,install:()=>window.fzInstall&&window.fzInstall(),dispatch:openDispatch,follow:openFollow,fu:()=>{const o=S.orders.find(x=>x.id===d.id);if(o)fuSend(o)},couriers:openCouriers,close:()=>openClose(),price:()=>openPrice(d.id),loyal:openLoyalty,inb:()=>fromInbox(d.id),inv:()=>shareInvoice(d.id),inbdel:()=>{db.collection('inbox').doc(d.id).delete().then(()=>toast('اتمسح')).catch(()=>toast('ماتمسحش'))}}[d.rep];if(f)f();return}
+  if(d.rep){e.stopPropagation();const f={prep:()=>openPrep(),notif:openNotif,siteset:openSiteSet,pf:()=>showProof(d.id),today:openToday,log:openLog,wa:()=>openWa(),notify:openNotifyList,due:openDue,supplier:()=>openSupplier(),cash:openCash,lapsed:()=>openLapsed(),ads:()=>openAds(),week:()=>openWeek(),backup,install:()=>window.fzInstall&&window.fzInstall(),dispatch:openDispatch,follow:openFollow,fu:()=>{const o=S.orders.find(x=>x.id===d.id);if(o)fuSend(o)},couriers:openCouriers,close:()=>openClose(),price:()=>openPrice(d.id),loyal:openLoyalty,inb:()=>fromInbox(d.id),inv:()=>shareInvoice(d.id),inbdel:()=>{db.collection('inbox').doc(d.id).delete().then(()=>toast('اتمسح')).catch(()=>toast('ماتمسحش'))}}[d.rep];if(f)f();return}
   if(d.deliver){e.stopPropagation();(async()=>{try{await db.collection('orders').doc(d.deliver).update({status:'done',deliveredAt:Date.now(),deliveredBy:ME.email,updatedAt:Date.now()});toast('اتسلم ✓')}catch(_){toast('ماتحفظش، جرب تاني')}})();return}
   if(d.custnew){const c=customers().find(x=>x.key===d.custnew);openOrder(null);if(c){[['name','f_name'],['phone','f_phone'],['phone2','f_phone2'],['area','f_area'],['address','f_address']].forEach(([k,f])=>{const el=$('#'+f);if(el&&c[k]){el.value=c[k];F[k]=c[k]}});fillCust('f_phone')}return}
   if('ctf' in d){S.ctf=d.ctf;drawOrders();return}
@@ -1751,6 +1762,32 @@ const waOpenWin=c=>c&&c.lastInAt&&Date.now()-n0(c.lastInAt)<24*3600e3;
 const waPrev=m=>!m?'':m.type==='text'?m.text:m.type==='image'?'📷 '+(m.text||'صورة'):m.type==='audio'?'🎤 رسالة صوتية':m.type==='video'?'🎬 فيديو':m.type==='document'?'📄 '+(m.text||'ملف'):m.type==='sticker'?'🙂 ستيكر':m.type==='location'?'📍 لوكيشن':m.type==='reaction'?(m.text||'👍')+' تفاعل':m.type==='contacts'?'👤 جهة اتصال':(m.text||'رسالة');
 const waLinkify=t=>esc(t).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener" dir="ltr">$1</a>').replace(/\*([^*\n]+)\*/g,'<b>$1</b>').replace(/\n/g,'<br>');
 
+
+const SETK={workers:'الموظفين',couriers:'المناديب',cats:'الأقسام',adsDaily:'ميزانية الإعلانات',fixed:'المصاريف الثابتة',cap:'أيام وسعة التوصيل',payInsta:'رقم إنستاباي',payWallet:'رقم المحفظة',siteSync:'ربط الموقع',loyalty:'نظام الولاء',closes:'تقفيل اليوم',drvKeep:'فلوس المندوب',stockStart:'بداية المخزن',catsV1:'ترتيب الأقسام',minMargin:'هامش الربح',waApi:'سيرفر الواتساب'};
+function logLabel(col,b,a,act){const x=a||b||{};
+  if(col==='settings'){const ks=Object.keys(a||{}).filter(k=>!/^_/.test(k));let t='غيّر '+ks.map(k=>SETK[k]||k).join('، ');
+    if(a&&a.workers&&b){const bn=(b.workers||[]).map(w=>w.name),an=a.workers.map(w=>w.name);const rm=bn.filter(n=>!an.includes(n)),ad=an.filter(n=>!bn.includes(n));if(rm.length)t='شال الموظف '+rm.join('، ');else if(ad.length)t='ضاف الموظف '+ad.join('، ')}
+    if(a&&a.couriers&&b){const bn=(b.couriers||[]).map(w=>w.name),an=a.couriers.map(w=>w.name);const rm=bn.filter(n=>!an.includes(n));if(rm.length)t='شال المندوب '+rm.join('، ')}
+    return t}
+  const nm={orders:()=>`أوردر ${x.name||''} (${fmt(n0(x.total)+n0(x.delivery))} ج)`,expenses:()=>`مصروف ${CAT[x.cat]||x.cat||''} ${fmt(n0(x.amount))} ج${x.note?' – '+x.note:''}`,products:()=>`منتج ${x.name||''}`,offers:()=>`عرض ${x.name||''}`,
+    batches:()=>`تجهيزة ${(prod(x.productId)||{}).name||''} ${fmt1(n0(x.yieldKg))}`,supplies:()=>`تغليف ${x.name||''}`,customers:()=>`بيانات زبون ${x.name||''}`,adjust:()=>`تظبيط مخزن ${(prod(x.productId)||{}).name||''}`}[col];
+  return (nm?nm():col)}
+const ACT={add:['ضاف','g'],edit:['عدّل','o'],del:['مسح','r']};
+function userName(em){const u=(S.users||[]).find(x=>x.id===em||x.email===em);return (u&&u.name)||(em===(ME&&ME.email)?'إنت':String(em||'').split('@')[0])}
+async function openLog(){if(!isOwner())return toast('للمالك بس');
+  openSheet(`${sheetHead('🕘 سجل الحركات')}<p class="note" style="margin-top:0">كل إضافة أو تعديل أو مسح في الدفتر من آخر 30 يوم: مين عملها وإمتى. تقدر ترجّع أي حاجة اتمسحت أو اتعدلت غلط.</p>
+  <div class="chips" id="lgF"><button class="chip o" data-lgf="all">الكل</button><button class="chip" data-lgf="del">اللي اتمسح</button><button class="chip" data-lgf="settings">الإعدادات والموظفين</button><button class="chip" data-lgf="other">من غيري</button></div><div id="lgL"><p class="note">بيحمّل…</p></div>`);
+  let L=[],F='all';const un=db.collection('log',[where('at','>',Date.now()-30*864e5)]).onSnapshot(q=>{L=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.at-a.at);draw()},()=>{const el=$('#lgL');if(el)el.innerHTML='<p class="note">مش قادر يقرا السجل.</p>'});
+  const draw=()=>{const el=$('#lgL');if(!el){un();return}const V=L.filter(x=>F==='all'||(F==='del'?x.act==='del':F==='settings'?x.col==='settings':x.by!==(ME&&ME.email))).slice(0,200);
+    el.innerHTML=V.length?V.map(x=>{const a=ACT[x.act]||[x.act,''],d=new Date(x.at),can=(x.act==='del'||x.act==='edit')&&x.before&&!x.undone,canRm=x.act==='add'&&x.col!=='settings'&&!x.undone;
+      return `<div class="it" style="cursor:default;align-items:center"><div style="min-width:0"><div><span class="pill ${a[1]}">${a[0]}</span> <b>${esc(x.label||x.col)}</b></div><div class="note">${esc(userName(x.by))} · ${d.getDate()}/${d.getMonth()+1} ${pad(d.getHours())}:${pad(d.getMinutes())}${x.undone?' · ↩️ اترجعت':''}</div></div>
+      <div class="end">${can?`<button class="btn ghost" data-lgu="${esc(x.id)}" style="min-height:34px;padding:2px 10px;font-size:13px">↩️ رجّعها</button>`:canRm?`<button class="btn ghost" data-lgr="${esc(x.id)}" style="min-height:34px;padding:2px 10px;font-size:13px">🗑️ الغيها</button>`:''}</div></div>`}).join(''):'<p class="note">مفيش حركات هنا.</p>'};
+  sheetIn.onclick=async e=>{const b=e.target.closest('button');if(!b)return;if('close' in b.dataset){un();return closeSheet()}
+    if(b.dataset.lgf){F=b.dataset.lgf;document.querySelectorAll('#lgF .chip').forEach(c=>c.classList.toggle('o',c===b));return draw()}
+    const x=L.find(y=>y.id===(b.dataset.lgu||b.dataset.lgr));if(!x)return;
+    if(b.dataset.lgu)confirmDo(b,async()=>{let ok;if(x.col==='settings'){const r={};Object.keys(x.before).forEach(k=>{if(!/^_/.test(k))r[k]=x.before[k]});ok=await saveSet(r)}else ok=await save(x.col,x.id,x.before);
+      if(ok){db.collection('log').doc(x.id).update({undone:Date.now()}).catch(()=>{});toast('اترجعت ✓')}});
+    else if(b.dataset.lgr)confirmDo(b,async()=>{const ok=await del(x.col,x.id);if(ok)db.collection('log').doc(x.id).update({undone:Date.now()}).catch(()=>{})})}}
 function waSubChats(){if(!isStaff())return;unsubs.push(db.collection('wa_chats').onSnapshot(s=>{const prev=S.wa;S.wa=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>n0(b.lastAt)-n0(a.lastAt));waAlert(prev,s.metadata&&s.metadata.fromCache);waFab();if(waIsOpen())waDraw();},()=>{}));
   unsubs.push(db.doc('site/main').onSnapshot(d=>{if(d.exists)S.waSite=d.data()},()=>{}))}
 function waAlert(prev,fromCache){const seen=ls.get('waSeen',null),cur={};S.wa.forEach(c=>cur[c.id]=n0(c.lastInAt));
@@ -1930,7 +1967,7 @@ function waBind(o){
 addEventListener('resize',()=>{if(waIsOpen())waDraw()});
 
 // auto-update: لو فيه نسخة أحدث من الدفتر، يحدّث نفسه لوحده (عشان نسخة قديمة مفتوحة ماتبوّظش الموقع)
-const BUILD='b202611290706';
+const BUILD='b202611300744';
 async function chkUpd(){try{const t=await (await fetch('./index.html?u='+Date.now(),{cache:'no-store'})).text();if(t.includes("BUILD='b")&&!t.includes("BUILD='"+BUILD+"'")){const busy=!document.getElementById('sheet').hidden||document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);if(!busy)location.reload();else window.__fzUpd=true}}catch(_){}}
 setInterval(chkUpd,5*60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)chkUpd()});setTimeout(chkUpd,20e3);
 
