@@ -761,7 +761,7 @@ function toolsCard(){const D=isOwner()?cashBy():[],owe=D.reduce((a,x)=>a+x.owe,0
   const btn=(r,t,x)=>`<button class="btn ghost" data-rep="${r}" style="min-height:44px;font-size:14px">${t}${x?` <span class="pill o">${x}</span>`:''}</button>`;
   return `${old&&S.orders.length?`<div class="warn" data-rep="backup" style="cursor:pointer">💾 ${lb?`آخر نسخة احتياطية من ${daysAgo(lb)} يوم`:'لسه ما عملتش نسخة احتياطية'}. اضغط هنا تنزّلها.</div>`:''}
   <div class="card"><h2 class="h">أدوات</h2><div class="grid" style="grid-template-columns:1fr 1fr;gap:8px">
-  ${matchMedia('(display-mode: standalone)').matches||navigator.standalone?'':btn('install','📲 ثبّت التطبيق')}${btn('prep','📋 قايمة التجهيز')}${btn('today','📅 خطة النهارده')}${isOwner()?btn('log','🕘 سجل الحركات'):''}${btn('wa','💬 واتساب',S.wa.filter(c=>n0(c.unread)>0).length||'')}${btn('notif','🔔 تنبيه أوردرات الموقع')}${(S.notify||[]).length?btn('notify','🔔 مستنيين أصناف',(S.notify||[]).length):''}${isOwner()?btn('siteset','⚙️ إعدادات طلبات الموقع'):''}${btn('dispatch','🛵 ابعت لمندوب')}${(()=>{const n=fuDue().length;return btn('follow','💬 متابعة بعد التسليم',n||'')})()}${isOwner()?btn('close','🔒 تقفيل اليوم')+btn('cash','💵 حساب المناديب',owe?fmt(owe):U?U+' مادفعش':'')+btn('due','🔁 المفروض يطلبوا',(()=>{const n=dueCustomers().length;return n||''})())+btn('supplier','🛒 طلبية المورد')+btn('lapsed','⏰ عملاء بطلوا يطلبوا')+btn('ads','📣 تقرير الإعلانات')+btn('week','📅 ملخص الأسبوع')+btn('price','🧮 لو غيرت السعر')+btn('loyal','🎁 خصم الولاء')+btn('couriers','🛵 المناديب')+btn('backup','💾 نسخة احتياطية'):''}</div></div>`}
+  ${matchMedia('(display-mode: standalone)').matches||navigator.standalone?'':btn('install','📲 ثبّت التطبيق')}${btn('prep','📋 قايمة التجهيز')}${btn('today','📅 خطة النهارده')}${isOwner()?btn('log','🕘 سجل الحركات')+btn('backups','💾 النسخ اليومية'):''}${btn('wa','💬 واتساب',S.wa.filter(c=>n0(c.unread)>0).length||'')}${btn('notif','🔔 تنبيه أوردرات الموقع')}${(S.notify||[]).length?btn('notify','🔔 مستنيين أصناف',(S.notify||[]).length):''}${isOwner()?btn('siteset','⚙️ إعدادات طلبات الموقع'):''}${btn('dispatch','🛵 ابعت لمندوب')}${(()=>{const n=fuDue().length;return btn('follow','💬 متابعة بعد التسليم',n||'')})()}${isOwner()?btn('close','🔒 تقفيل اليوم')+btn('cash','💵 حساب المناديب',owe?fmt(owe):U?U+' مادفعش':'')+btn('due','🔁 المفروض يطلبوا',(()=>{const n=dueCustomers().length;return n||''})())+btn('supplier','🛒 طلبية المورد')+btn('lapsed','⏰ عملاء بطلوا يطلبوا')+btn('ads','📣 تقرير الإعلانات')+btn('week','📅 ملخص الأسبوع')+btn('price','🧮 لو غيرت السعر')+btn('loyal','🎁 خصم الولاء')+btn('couriers','🛵 المناديب')+btn('backup','💾 نسخة احتياطية'):''}</div></div>`}
 function myCashBanner(){if(isOwner())return '';const x=cashBy().find(y=>y.email===ME.email);return x?(x.owe<0?`<div class="warn">💵 ليك عند صاحب الدفتر <b class="num">${fmt(-x.owe)}</b> جنيه حق توصيل.</div>`:`<div class="warn">💵 معاك <b class="num">${fmt(x.owe)}</b> جنيه من ${x.os.length} أوردر لسه ما سلّمتهاش.</div>`):''}
 
 function openWA(url){const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),500)}
@@ -1649,7 +1649,7 @@ document.addEventListener('click',e=>{
   if(d.iv){S.iv=d.iv;render();return}
   if(d.of){S.of=d.of;render();return}
   if(!db)return toast('الدفتر لسه بيحمّل');
-  if(d.rep){e.stopPropagation();const f={prep:()=>openPrep(),notif:openNotif,siteset:openSiteSet,pf:()=>showProof(d.id),today:openToday,log:openLog,wa:()=>openWa(),notify:openNotifyList,due:openDue,supplier:()=>openSupplier(),cash:openCash,lapsed:()=>openLapsed(),ads:()=>openAds(),week:()=>openWeek(),backup,install:()=>window.fzInstall&&window.fzInstall(),dispatch:openDispatch,follow:openFollow,fu:()=>{const o=S.orders.find(x=>x.id===d.id);if(o)fuSend(o)},couriers:openCouriers,close:()=>openClose(),price:()=>openPrice(d.id),loyal:openLoyalty,inb:()=>fromInbox(d.id),inv:()=>shareInvoice(d.id),inbdel:()=>{db.collection('inbox').doc(d.id).delete().then(()=>toast('اتمسح')).catch(()=>toast('ماتمسحش'))}}[d.rep];if(f)f();return}
+  if(d.rep){e.stopPropagation();const f={prep:()=>openPrep(),notif:openNotif,siteset:openSiteSet,pf:()=>showProof(d.id),today:openToday,log:openLog,backups:openBackups,wa:()=>openWa(),notify:openNotifyList,due:openDue,supplier:()=>openSupplier(),cash:openCash,lapsed:()=>openLapsed(),ads:()=>openAds(),week:()=>openWeek(),backup,install:()=>window.fzInstall&&window.fzInstall(),dispatch:openDispatch,follow:openFollow,fu:()=>{const o=S.orders.find(x=>x.id===d.id);if(o)fuSend(o)},couriers:openCouriers,close:()=>openClose(),price:()=>openPrice(d.id),loyal:openLoyalty,inb:()=>fromInbox(d.id),inv:()=>shareInvoice(d.id),inbdel:()=>{db.collection('inbox').doc(d.id).delete().then(()=>toast('اتمسح')).catch(()=>toast('ماتمسحش'))}}[d.rep];if(f)f();return}
   if(d.deliver){e.stopPropagation();(async()=>{try{await db.collection('orders').doc(d.deliver).update({status:'done',deliveredAt:Date.now(),deliveredBy:ME.email,updatedAt:Date.now()});toast('اتسلم ✓')}catch(_){toast('ماتحفظش، جرب تاني')}})();return}
   if(d.custnew){const c=customers().find(x=>x.key===d.custnew);openOrder(null);if(c){[['name','f_name'],['phone','f_phone'],['phone2','f_phone2'],['area','f_area'],['address','f_address']].forEach(([k,f])=>{const el=$('#'+f);if(el&&c[k]){el.value=c[k];F[k]=c[k]}});fillCust('f_phone')}return}
   if('ctf' in d){S.ctf=d.ctf;drawOrders();return}
@@ -1729,7 +1729,7 @@ async function importFile(f){if(!f)return;let data;try{data=JSON.parse(await f.t
 let unsubs=[];
 function startSubs(){
   const to=setTimeout(()=>{if(!S.ready){S.err='البيانات مش بتوصل دلوقتي. اتأكد من النت، واللي ظاهر ممكن يكون مش آخر نسخة.';render()}},10000);
-  const sub=(col,ref)=>unsubs.push(ref.onSnapshot(s=>{S[col]=s.docs.map(d=>({id:d.id,...d.data()}));if(!s.metadata.fromCache){S._srv=S._srv||{};S._srv[col]=1}schedulePub();if(col==='orders')scheduleTrack();
+  const sub=(col,ref)=>unsubs.push(ref.onSnapshot(s=>{S[col]=s.docs.map(d=>({id:d.id,...d.data()}));if(!s.metadata.fromCache){S._srv=S._srv||{};S._srv[col]=1;scheduleBackup()}schedulePub();if(col==='orders')scheduleTrack();
       if(!s.metadata.fromCache&&!S.ready){S.ready=true;clearTimeout(to);if(S.err.startsWith('البيانات'))S.err=''}render()},
     e=>{clearTimeout(to);console.error(col,e);S.err='حصلت مشكلة في تحميل البيانات، افتح الصفحة تاني.';render()}));
   const cols=isOwner()?COLS:isStaff()?['products','offers','orders','batches','supplies','adjust','customers']:['products','offers','orders'];
@@ -1739,7 +1739,7 @@ function startSubs(){
   if(isStaff())unsubs.push(db.collection('notify').onSnapshot(s=>{S.notify=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{}));
   waSubChats();
   if(isStaff())unsubs.push(db.collection('inbox').onSnapshot(s=>{S.inbox=s.docs.map(d=>({id:d.id,...d.data()}));inboxAlert(s.metadata.fromCache);render();schedulePub()},()=>{}));
-  unsubs.push(db.doc('settings/main').onSnapshot(d=>{S.settings=d.exists?{...DEF,...d.data()}:DEF;S._setLoaded=1;render();setTimeout(migCats,1500);schedulePub()},()=>{}));
+  unsubs.push(db.doc('settings/main').onSnapshot(d=>{S.settings=d.exists?{...DEF,...d.data()}:DEF;S._setLoaded=1;render();setTimeout(migCats,1500);schedulePub();scheduleBackup()},()=>{}));
   unsubs.push(db.doc('site/catalog').onSnapshot(d=>{if(d.exists&&!d.metadata.hasPendingWrites){const x=d.data();S.pubJs=stab({v:x.v,cats:x.cats,products:x.products,offers:x.offers,cap:x.cap,pay:x.pay});S.pubAt=x.at||x._at||0;schedulePub()}},()=>{}));
 }
 
@@ -1788,6 +1788,36 @@ async function openLog(){if(!isOwner())return toast('للمالك بس');
     if(b.dataset.lgu)confirmDo(b,async()=>{let ok;if(x.col==='settings'){const r={};Object.keys(x.before).forEach(k=>{if(!/^_/.test(k))r[k]=x.before[k]});ok=await saveSet(r)}else ok=await save(x.col,x.id,x.before);
       if(ok){db.collection('log').doc(x.id).update({undone:Date.now()}).catch(()=>{});toast('اترجعت ✓')}});
     else if(b.dataset.lgr)confirmDo(b,async()=>{const ok=await del(x.col,x.id);if(ok)db.collection('log').doc(x.id).update({undone:Date.now()}).catch(()=>{})})}}
+
+/* ---------- daily automatic backup (append-only) ---------- */
+let bkT=null;const bkDone={};
+function scheduleBackup(){if(!isOwner()||!db)return;clearTimeout(bkT);bkT=setTimeout(runBackup,8000)}
+async function runBackup(){const day=today();if(bkDone[day]||ls.get('bkDay','')===day)return;
+  if(!COLS.every(c=>S._srv&&S._srv[c])||!S._setLoaded||!S.settings._at)return;bkDone[day]=1;
+  const data={...Object.fromEntries(COLS.map(c=>[c,S[c]||[]])),settings:[{id:'main',...S.settings}]};let ok=0;
+  for(const [c,arr] of Object.entries(data)){const js=JSON.stringify(arr);const parts=Math.max(1,Math.ceil(js.length/800000));
+    for(let i=0;i<parts;i++){try{await db.doc(`backups/${day}__${c}__${i}`).set({date:day,col:c,part:i,parts,n:arr.length,data:js.slice(i*800000,(i+1)*800000),at:Date.now()});ok++}catch(_){}}}
+  ls.set('bkDay',day)}
+async function loadBackup(day){const L=await new Promise(res=>{const u=db.collection('backups',[where('date','==',day)]).onSnapshot(q=>{u();res(q.docs.map(d=>d.data()))},()=>res([]))});
+  const by={};L.sort((a,b)=>a.part-b.part).forEach(x=>{(by[x.col]=by[x.col]||[]).push(x.data)});const out={};for(const c in by){try{out[c]=JSON.parse(by[c].join(''))}catch(_){}}return out}
+async function openBackups(){if(!isOwner())return;
+  openSheet(`${sheetHead('💾 النسخ اليومية')}<p class="note" style="margin-top:0">الدفتر بياخد نسخة من كل البيانات أول ما تفتحه كل يوم، ومحدش يقدر يمسحها أو يعدّل فيها. لو حاجة ضاعت، اختار يوم قبلها ورجّعها.</p><div id="bkL"><p class="note">بيحمّل…</p></div><div id="bkD"></div>`);
+  const days=await new Promise(res=>{const u=db.collection('backups',[where('col','==','settings')]).onSnapshot(q=>{u();res(q.docs.map(d=>d.data().date).sort().reverse())},()=>res([]))});
+  const el=$('#bkL');if(!el)return;el.innerHTML=days.length?`<div class="chips">${days.slice(0,40).map(d=>`<button class="chip" data-bkd="${d}">${d}</button>`).join('')}</div>`:'<p class="note">لسه مفيش نسخ. أول نسخة هتتاخد النهارده.</p>';
+  let B=null,day='';
+  const missing=c=>(B[c]||[]).filter(x=>c==='settings'?false:!(S[c]||[]).some(y=>y.id===x.id));
+  const setMiss=()=>{const old=(B.settings||[])[0]||{};return Object.keys(old).filter(k=>!/^_|^id$/.test(k)&&S.settings[k]==null)};
+  const NM={orders:'أوردرات',expenses:'مصاريف',products:'منتجات',offers:'عروض',batches:'تجهيزات',supplies:'تغليف',customers:'زباين',adjust:'تظبيطات مخزن',users:'حسابات'};
+  sheetIn.onclick=async e=>{const b=e.target.closest('button');if(!b)return;if('close' in b.dataset)return closeSheet();
+    if(b.dataset.bkd){day=b.dataset.bkd;document.querySelectorAll('[data-bkd]').forEach(x=>x.classList.toggle('o',x===b));$('#bkD').innerHTML='<p class="note">بيفتح النسخة…</p>';B=await loadBackup(day);
+      const rows=Object.keys(NM).filter(c=>B[c]).map(c=>{const m=missing(c);return `<div class="it" style="cursor:default"><div><b>${NM[c]}</b><div class="note">في النسخة ${B[c].length}${m.length?` · <b style="color:var(--o2)">${m.length} مش موجودين دلوقتي</b>`:' · كله موجود'}</div></div>${m.length?`<div class="end"><button class="btn ghost" data-bkr="${c}" style="min-height:34px;padding:2px 10px;font-size:13px">↩️ رجّعهم</button></div>`:''}</div>`}).join('');
+      const sm=B.settings?setMiss():[];
+      $('#bkD').innerHTML=`<div class="h2">نسخة ${day}</div>${rows}<div class="it" style="cursor:default"><div><b>الإعدادات والموظفين</b><div class="note">${sm.length?`<b style="color:var(--o2)">ناقص دلوقتي: ${sm.map(k=>SETK[k]||k).join('، ')}</b>`:'كله موجود'}</div></div>${sm.length?`<div class="end"><button class="btn ghost" data-bkr="settings" style="min-height:34px;padding:2px 10px;font-size:13px">↩️ رجّعهم</button></div>`:''}</div>
+      <p class="note">الاسترجاع بيرجّع اللي اتمسح بس، ومش بيغيّر أي حاجة موجودة.</p>`;return}
+    if(b.dataset.bkr&&B)confirmDo(b,async()=>{const c=b.dataset.bkr;let n=0;
+      if(c==='settings'){const old=B.settings[0]||{},r={};setMiss().forEach(k=>r[k]=old[k]);if(await saveSet(r))n=Object.keys(r).length}
+      else for(const x of missing(c)){const {id,...d}=x;if(await save(c,id,strip(d)))n++}
+      toast(`اترجع ${n} ✓`);setTimeout(()=>{const bb=document.querySelector(`[data-bkd="${day}"]`);if(bb)bb.click()},1200)})}}
 function waSubChats(){if(!isStaff())return;unsubs.push(db.collection('wa_chats').onSnapshot(s=>{const prev=S.wa;S.wa=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>n0(b.lastAt)-n0(a.lastAt));waAlert(prev,s.metadata&&s.metadata.fromCache);waFab();if(waIsOpen())waDraw();},()=>{}));
   unsubs.push(db.doc('site/main').onSnapshot(d=>{if(d.exists)S.waSite=d.data()},()=>{}))}
 function waAlert(prev,fromCache){const seen=ls.get('waSeen',null),cur={};S.wa.forEach(c=>cur[c.id]=n0(c.lastInAt));
@@ -1967,7 +1997,7 @@ function waBind(o){
 addEventListener('resize',()=>{if(waIsOpen())waDraw()});
 
 // auto-update: لو فيه نسخة أحدث من الدفتر، يحدّث نفسه لوحده (عشان نسخة قديمة مفتوحة ماتبوّظش الموقع)
-const BUILD='b202611300744';
+const BUILD='b202611300754';
 async function chkUpd(){try{const t=await (await fetch('./index.html?u='+Date.now(),{cache:'no-store'})).text();if(t.includes("BUILD='b")&&!t.includes("BUILD='"+BUILD+"'")){const busy=!document.getElementById('sheet').hidden||document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);if(!busy)location.reload();else window.__fzUpd=true}}catch(_){}}
 setInterval(chkUpd,5*60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)chkUpd()});setTimeout(chkUpd,20e3);
 
