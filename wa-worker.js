@@ -4,7 +4,7 @@
 //   APP_SECRET  : App secret بتاع تطبيق Meta
 //   SA_JSON     : مفتاح service account من Firebase (JSON كامل)
 // قيم عادية (vars):
-//   APP_ID, VERIFY_TOKEN, PROJECT_ID=elfaraza, OWNERS=x.omar00@gmail.com,shahdkarawia4@gmail.com, GRAPH_V=v26.0
+//   APP_ID, VERIFY_TOKEN, PROJECT_ID=elfaraza, OWNERS=owner1@example.com,owner2@example.com, GRAPH_V=v26.0
 //   ALLOW_ORIGIN=https://omar-elkamel.github.io
 
 const G = env => `https://graph.facebook.com/${env.GRAPH_V || 'v26.0'}`;
