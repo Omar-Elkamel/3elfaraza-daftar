@@ -15,6 +15,6 @@
 4. **مهم:** في Firebase: Authentication ← Settings ← Authorized domains ← Add domain ← `omar-elkamel.github.io`
 
 ## أول مرة
-1. ادخل بحساب x.omar00@gmail.com.
+1. ادخل بحساب صاحب الدفتر.
 2. حسابي ← استيراد بيانات ← اختار `faraza-data.json`.
 3. حسابي ← الفريق ← ضيف الموظفين بالجيميل بتاعهم.
